@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "リモートフォルダ（既定：ホーム）";
 "No Markdown files or folders." = "Markdown ファイルやフォルダはありません。";
 "Refresh" = "再読み込み";
+"Show Hidden Folders" = "隠しフォルダを表示";
 
 "Don’t Save" = "保存しない";
 "The file was removed while it was open." = "ファイルは開いている間に削除されました。";

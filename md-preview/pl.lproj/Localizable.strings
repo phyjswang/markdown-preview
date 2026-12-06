@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "Folder zdalny (domyślnie: katalog domowy)";
 "No Markdown files or folders." = "Brak plików Markdown i folderów.";
 "Refresh" = "Odśwież";
+"Show Hidden Folders" = "Pokaż ukryte foldery";
 
 "Don’t Save" = "Nie zachowuj";
 "The file was removed while it was open." = "Plik został usunięty, gdy był otwarty.";

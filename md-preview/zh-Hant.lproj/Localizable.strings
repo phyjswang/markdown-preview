@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "遠端檔案夾（預設為個人專屬目錄）";
 "No Markdown files or folders." = "沒有 Markdown 檔案或檔案夾。";
 "Refresh" = "重新整理";
+"Show Hidden Folders" = "顯示隱藏檔案夾";
 
 "Don’t Save" = "不儲存";
 "The file was removed while it was open." = "檔案在打開期間遭到移除。";

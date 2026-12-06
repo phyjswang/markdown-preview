@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "Remote folder (default: home)";
 "No Markdown files or folders." = "No Markdown files or folders.";
 "Refresh" = "Refresh";
+"Show Hidden Folders" = "Show Hidden Folders";
 
 "Don’t Save" = "Don’t Save";
 "The file was removed while it was open." = "The file was removed while it was open.";

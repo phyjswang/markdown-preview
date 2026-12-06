@@ -125,7 +125,7 @@ nonisolated final class SFTPConnection {
     }
 
     static func validComponent(_ name: String) -> Bool {
-        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\\")
+        !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\\")
             && !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
     }
 

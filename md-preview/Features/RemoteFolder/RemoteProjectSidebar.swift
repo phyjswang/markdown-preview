@@ -20,6 +20,8 @@ final class RemoteProjectSidebar: NSViewController, NSOutlineViewDataSource, NSO
     private let root: Node
     private let outline = NSOutlineView()
     private let header = NSView()
+    private let hiddenButton = NSButton()
+    private static let hiddenFoldersChanged = Notification.Name("RemoteFolder.hiddenFoldersChanged")
     private var revision = 0
     private var loads: [URL: Task<Void, Never>] = [:]
     private var expanded: Set<URL> = []
@@ -64,7 +66,17 @@ final class RemoteProjectSidebar: NSViewController, NSOutlineViewDataSource, NSO
                                target: self, action: #selector(refreshListing))
         refresh.isBordered = false
         refresh.toolTip = L("Refresh")
-        let row = NSStackView(views: [title, refresh])
+        hiddenButton.setButtonType(.toggle)
+        hiddenButton.imagePosition = .imageOnly
+        hiddenButton.isBordered = false
+        hiddenButton.toolTip = L("Show Hidden Folders")
+        hiddenButton.setAccessibilityLabel(L("Show Hidden Folders"))
+        hiddenButton.target = self
+        hiddenButton.action = #selector(toggleHiddenFolders)
+        updateHiddenButton()
+        NotificationCenter.default.addObserver(self, selector: #selector(hiddenFoldersDidChange),
+                                               name: Self.hiddenFoldersChanged, object: nil)
+        let row = NSStackView(views: [title, hiddenButton, refresh])
         row.distribution = .fill
         row.edgeInsets = .init(top: 0, left: 8, bottom: 0, right: 6)
         let capsule = ProjectNavigatorFilterBar.capsule(around: row)
@@ -98,10 +110,30 @@ final class RemoteProjectSidebar: NSViewController, NSOutlineViewDataSource, NSO
         loads.removeAll()
     }
 
-    @objc private func refreshListing() {
+    private func updateHiddenButton() {
+        let show = UserDefaults.standard.bool(forKey: RemoteFolder.hiddenFoldersKey)
+        hiddenButton.state = show ? .on : .off
+        hiddenButton.image = NSImage(systemSymbolName: show ? "eye" : "eye.slash", accessibilityDescription: nil)
+    }
+
+    @objc private func toggleHiddenFolders() {
+        UserDefaults.standard.set(hiddenButton.state == .on, forKey: RemoteFolder.hiddenFoldersKey)
+        NotificationCenter.default.post(name: Self.hiddenFoldersChanged, object: nil)
+    }
+
+    @objc private func hiddenFoldersDidChange() {
+        updateHiddenButton()
+        reloadTree()
+    }
+
+    private func reloadTree() {
         cancel()
         revision += 1
         list(root)
+    }
+
+    @objc private func refreshListing() {
+        reloadTree()
         browser.preview.refresh()
     }
 

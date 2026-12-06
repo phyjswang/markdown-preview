@@ -12,7 +12,7 @@ final class RemoteFolderTests: XCTestCase {
     }
 
     func testURLPathsAreBoundToOneFolderAndDecodedOnce() throws {
-        let folder = RemoteFolder(host: "docs", path: "~/notes")
+        let folder = RemoteFolder(host: "docs", path: "~/notes", showsHiddenFolders: { false })
         let root = folder.origin.absoluteString
         for path in ["%2e%2e/secrets.md", "dir%2Ffile.md", ".ssh/config", "%00.md"] {
             XCTAssertThrowsError(try folder.components(of: XCTUnwrap(URL(string: root + path))))
@@ -35,12 +35,16 @@ final class RemoteFolderTests: XCTestCase {
         try Data().write(to: temp.appending(path: "other.txt"))
         try FileManager.default.createSymbolicLink(atPath: temp.appending(path: "linked.md").path,
                                                    withDestinationPath: ".hidden.md")
-        let folder = RemoteFolder(host: "fixture", path: temp.path, makeSSH: { _ in
+        let hidden = temp.appending(path: ".notes")
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        try data.write(to: hidden.appending(path: "plan.md"))
+        let makeSSH: @Sendable (String) throws -> Process = { _ in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/libexec/sftp-server")
             process.arguments = ["-R"]
             return process
-        })
+        }
+        let folder = RemoteFolder(host: "fixture", path: temp.path, showsHiddenFolders: { false }, makeSSH: makeSSH)
         do {
             let entries = try await folder.list(folder.origin)
             XCTAssertEqual(entries.map(\.name), [name])
@@ -53,5 +57,19 @@ final class RemoteFolderTests: XCTestCase {
             catch let e as CocoaError { XCTAssertEqual(e.code, .fileReadNoPermission) }
         } catch { await folder.close(); throw error }
         await folder.close()
+
+        let shown = RemoteFolder(host: "fixture", path: temp.path, showsHiddenFolders: { true }, makeSSH: makeSSH)
+        do {
+            let entries = try await shown.list(shown.origin)
+            XCTAssertEqual(entries.map(\.name), [".notes", name])
+            let page = try await shown.read(shown.origin.appending(path: ".notes/plan.md"), limit: data.count)
+            XCTAssertEqual(page, data)
+            for path in [".hidden.md", "linked.md", "%2e%2e/plan.md", "%2e/plan.md"] {
+                let url = try XCTUnwrap(URL(string: shown.origin.absoluteString + path))
+                do { _ = try await shown.read(url, limit: data.count); XCTFail("Opened " + path) }
+                catch let e as CocoaError { XCTAssertEqual(e.code, .fileReadNoPermission) }
+            }
+        } catch { await shown.close(); throw error }
+        await shown.close()
     }
 }

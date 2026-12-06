@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "远程文件夹（默认为主目录）";
 "No Markdown files or folders." = "没有 Markdown 文件或文件夹。";
 "Refresh" = "刷新";
+"Show Hidden Folders" = "显示隐藏文件夹";
 
 "Don’t Save" = "不存储";
 "The file was removed while it was open." = "文件在打开期间被移除。";

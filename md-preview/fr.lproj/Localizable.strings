@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "Dossier distant (par défaut : dossier personnel)";
 "No Markdown files or folders." = "Aucun fichier Markdown ni dossier.";
 "Refresh" = "Actualiser";
+"Show Hidden Folders" = "Afficher les dossiers masqués";
 
 "Don’t Save" = "Ne pas enregistrer";
 "The file was removed while it was open." = "Le fichier a été supprimé alors qu’il était ouvert.";

@@ -217,6 +217,7 @@
 "Remote folder (default: home)" = "پوشهٔ راه دور (پیش‌فرض: پوشهٔ خانگی)";
 "No Markdown files or folders." = "هیچ فایل Markdown یا پوشه‌ای نیست.";
 "Refresh" = "تازه‌سازی";
+"Show Hidden Folders" = "نمایش پوشه‌های پنهان";
 
 "Don’t Save" = "ذخیره نشود";
 "The file was removed while it was open." = "فایل در حالی که باز بود حذف شد.";
