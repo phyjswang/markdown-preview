@@ -43,33 +43,7 @@ private extension Array where Element == NSToolbarItem.Identifier {
 
 extension DocumentWindowController {
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        // Inside the sidebar's titlebar area: the pane picker at the leading
-        // edge, the show/hide toggle at the trailing edge next to the
-        // separator. The tracking separator is available on every supported
-        // macOS version and keeps these controls above the sidebar.
-        // The toggle is the system item: AppKit lays it out correctly when
-        // the sidebar section collapses, and it reaches
-        // MainSplitViewController.toggleSidebar(_:) through the responder
-        // chain.
-        let leading: [NSToolbarItem.Identifier] = [
-            .sidebarMode, .flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator
-        ]
-        let identifiers: [NSToolbarItem.Identifier] = leading + [
-            .navigation,
-            .flexibleSpace,
-            .openActions,
-            .space,
-            .themesAndSettings,
-            .space,
-            .inspector,
-            .share,
-            .editDocument,
-            .search
-        ]
-        if #unavailable(macOS 26.0) {
-            return identifiers.filter { $0 != .space }
-        }
-        return identifiers
+        ReaderWindowChrome.toolbarItems
     }
 
     /// Repair the old pre-26 default without resetting customized toolbars.
@@ -477,22 +451,7 @@ extension DocumentWindowController {
     /// A plain NSButton for the same reason as makeToggleButtonItem: on
     /// macOS 26 it shares glass with its neighbors.
     private func makeThemesAndSettingsItem() -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: .themesAndSettings)
-        let label = NSLocalizedString("Themes & Settings",
-                                      comment: "Themes & Settings toolbar item label")
-        let image = NSImage(systemSymbolName: "textformat.size",
-                            accessibilityDescription: label) ?? NSImage()
-        let button = NSButton(image: image, target: self,
-                              action: #selector(showThemesPopover(_:)))
-        button.setButtonType(.momentaryPushIn)
-        button.isBordered = true
-        button.toolTip = NSLocalizedString("Text size, appearance, and themes",
-                                           comment: "Themes & Settings toolbar item tooltip")
-        item.view = button
-        item.label = label
-        item.paletteLabel = label
-        item.toolTip = button.toolTip
-        return item
+        ReaderWindowChrome.themesItem(target: self, action: #selector(showThemesPopover(_:)))
     }
 
     @objc private func showThemesPopover(_ sender: NSButton) {

@@ -311,21 +311,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
     private func applyWindowBackgroundTheme() {
         // This colors the document window. AppKit moves the full-screen
         // toolbar to a separate window, which needs its own theme treatment.
-        documentWindow.backgroundColor = NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return ThemeColorsSetting.current.color(
-                .windowBackground, isDark ? .dark : .light
-            ) ?? (isDark ? ThemeColorsSetting.defaultColor(.windowBackground, .dark) : .windowBackgroundColor)
-        }
-        // Preserve native titlebar backing so WebKit can supply the scroll
-        // edge on macOS 26+. Earlier systems also use native window chrome.
-        documentWindow.titlebarSeparatorStyle = .automatic
-        documentWindow.titlebarAppearsTransparent = false
-        if #available(macOS 26.0, *) {
-            if #unavailable(macOS 27.0) {
-                documentWindow.titlebarAppearsTransparent = true
-            }
-        }
+        ReaderWindowChrome.applyBackground(to: documentWindow)
         (editBar as? EditAccessoryContainerView)?.updateFullscreenBackground()
         (findBarOverlay as? EditAccessoryContainerView)?.updateFullscreenBackground()
         updateFullscreenToolbarTheme()

@@ -2,29 +2,91 @@ import Combine
 import SwiftUI
 import WebKit
 
-/// This is deliberately not an NSDocument window. Remote content never gets
-/// a local file identity, an editor, a file watcher, or a writable sidebar.
+/// Shares the document window's chrome, never its local URLs or write actions.
 final class RemoteFolderWindow: NSWindowController, NSWindowDelegate {
-    private let browser: RemoteBrowser
+    let browser: RemoteReader
+    let split = NSSplitViewController()
+    var themesPopover: NSPopover?
+    var navigationItem: NSToolbarItemGroup?
+    private let fullscreenTheme = FullscreenToolbarTheme()
+    private static let sizeKey = "RemoteFolderWindow.lastResizedFrameSize"
     var onClose: (() -> Void)?
 
-    init(host: String, path: String) {
-        browser = RemoteBrowser(folder: RemoteFolder(host: host, path: path))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 640),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    convenience init(host: String, path: String) {
+        self.init(folder: RemoteFolder(host: host, path: path), location: "\(host):\(path.isEmpty ? "~" : path)")
+    }
+
+    init(folder: RemoteFolder, location: String) {
+        browser = RemoteReader(folder: folder, location: location)
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 800, height: 600),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
         super.init(window: window)
-        window.title = "\(host):\(path.isEmpty ? "~" : path)"
-        window.contentViewController = NSHostingController(rootView: RemoteBrowserView(browser: browser))
-        window.minSize = NSSize(width: 560, height: 320)
-        window.center()
         window.delegate = self
-        browser.browse(browser.folder.origin)
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.tabbingMode = .disallowed
+        window.title = location
+
+        let sidebar = RemoteProjectSidebar(browser: browser)
+        let sidebarItem = ReaderWindowChrome.sidebar(for: sidebar)
+        split.addSplitViewItem(sidebarItem)
+        sidebar.install(on: sidebarItem)
+        let canvas = NSHostingController(rootView: RemoteReaderCanvas(browser: browser) { [weak window] in
+            if let window { ReaderWindowChrome.applyBackground(to: window) }
+        })
+        canvas.sizingOptions = []
+        let detail = NSSplitViewItem(viewController: canvas)
+        detail.minimumThickness = 420
+        split.addSplitViewItem(detail)
+        window.contentViewController = split
+        window.minSize = NSSize(width: 680, height: 380)
+        attachReaderToolbar(to: window)
+        ReaderWindowChrome.applyBackground(to: window)
+        // AppKit can replace the initial contentRect with the hosting view's
+        // fitting size. Size the finished split window, not the empty window.
+        let screen = NSApp.keyWindow?.screen ?? window.screen ?? NSScreen.main
+        if let visible = screen?.visibleFrame {
+            let saved = UserDefaults.standard.string(forKey: Self.sizeKey).map(NSSizeFromString)
+            let preferred = saved.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil } ?? NSSize(width: 1280, height: 840)
+            let width = min(max(window.minSize.width, preferred.width), visible.width)
+            let height = min(max(window.minSize.height, preferred.height), visible.height)
+            window.setFrame(NSRect(x: (visible.midX - width / 2).rounded(), y: (visible.midY - height / 2).rounded(),
+                                   width: width, height: height), display: false)
+        }
+        split.view.layoutSubtreeIfNeeded()
+        split.splitView.setPosition(ReaderWindowChrome.minimumSidebarWidth, ofDividerAt: 0)
+        browser.preview.report = { [weak self, weak window, weak sidebar] status in
+            guard let self, let window else { return }
+            browser.pageStatus = status
+            let web = browser.preview.webView
+            if let url = web.url, status.isEmpty {
+                sidebar?.selectVisible(url)
+                window.title = url.lastPathComponent
+                window.subtitle = location
+            }
+            updateNavigation()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        UserDefaults.standard.set(NSStringFromSize(window.frame.size), forKey: Self.sizeKey)
+    }
+
+    func windowDidUpdate(_ notification: Notification) {
+        guard let window, window.styleMask.contains(.fullScreen) else { fullscreenTheme.restore(); return }
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        fullscreenTheme.update(window: window, color: ThemeColorsSetting.current.color(.windowBackground, dark ? .dark : .light))
+    }
+
     func windowWillClose(_ notification: Notification) {
-        browser.close()
+        (split.splitViewItems.first?.viewController as? RemoteProjectSidebar)?.cancel()
+        themesPopover?.close()
+        fullscreenTheme.restore()
+        browser.preview.stop()
+        Task { [folder = browser.folder] in await folder.close() }
         onClose?()
     }
 
@@ -36,109 +98,36 @@ final class RemoteFolderWindow: NSWindowController, NSWindowDelegate {
     }
 }
 
-private final class RemoteBrowser: ObservableObject {
+final class RemoteReader: ObservableObject {
     let folder: RemoteFolder
     let preview: RemotePreview
-    @Published var directory: URL
-    @Published var entries: [SFTPConnection.Entry] = []
-    @Published var listStatus = ""
+    let location: String
     @Published var pageStatus = ""
-    private var listing: Task<Void, Never>?
 
-    init(folder: RemoteFolder) {
+    init(folder: RemoteFolder, location: String) {
         self.folder = folder
-        directory = folder.origin
+        self.location = location
         preview = RemotePreview(folder: folder)
-        preview.report = { [weak self] in self?.pageStatus = $0 }
-    }
-
-    func browse(_ url: URL) {
-        listing?.cancel()
-        directory = url
-        entries = []
-        listStatus = L("Loading…")
-        listing = Task {
-            do {
-                let result = try await folder.list(url)
-                try Task.checkCancellation()
-                entries = result
-                listStatus = result.isEmpty ? L("No Markdown files or folders.") : ""
-            } catch {
-                guard !Task.isCancelled else { return }
-                listStatus = error.localizedDescription
-            }
-        }
-    }
-
-    func select(_ entry: SFTPConnection.Entry) {
-        let url = directory.appending(component: entry.name, directoryHint: entry.isDirectory ? .isDirectory : .notDirectory)
-        if entry.isDirectory { browse(url) } else { preview.open(url) }
-    }
-
-    func close() {
-        listing?.cancel()
-        preview.stop()
-        Task { [folder] in await folder.close() }
     }
 }
 
-private struct RemoteBrowserView: View {
-    @ObservedObject var browser: RemoteBrowser
-    @State private var showsThemes = false
+private struct RemoteReaderCanvas: View {
+    @ObservedObject var browser: RemoteReader
+    let updateChrome: () -> Void
 
     var body: some View {
-        HSplitView {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Button { browser.browse(browser.directory.deletingLastPathComponent()) } label: {
-                        Image(systemName: "arrow.up")
-                    }.disabled(browser.directory.pathComponents.count <= 1).help(L("Up"))
-                    Text(browser.directory.path(percentEncoded: false)).lineLimit(1).truncationMode(.head)
-                    Spacer()
-                    themesButton
-                    Button {
-                        browser.browse(browser.directory)
-                        browser.preview.refresh()
-                    } label: { Image(systemName: "arrow.clockwise") }.help(L("Refresh"))
-                }.padding(8)
-                if !browser.listStatus.isEmpty {
-                    Text(browser.listStatus).font(.callout).foregroundStyle(.secondary).padding(.horizontal, 8)
-                }
-                List(browser.entries, id: \.name) { entry in
-                    Button { browser.select(entry) } label: {
-                        Label(entry.name, systemImage: entry.isDirectory ? "folder" : "doc.text")
-                            .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }.listStyle(.sidebar)
-            }.frame(minWidth: 165, idealWidth: 230, maxWidth: 400)
-            VStack(alignment: .leading, spacing: 0) {
-                RemoteWebContent(view: browser.preview.webView)
+        RemoteWebContent(view: browser.preview.webView)
+            .overlay(alignment: .center) {
                 if !browser.pageStatus.isEmpty {
-                    Text(browser.pageStatus).font(.caption).foregroundStyle(.secondary).padding(6)
+                    Text(browser.pageStatus).padding(10).background(.regularMaterial, in: Capsule())
                 }
-            }.frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .onChange(of: SettingsModel.shared.readingLook) { browser.preview.applyReadingLook() }
-        .onChange(of: SettingsModel.shared.textSize) {
-            browser.preview.webView.pageZoom = MarkdownWebView.clampedZoom(TextSizeSetting.currentZoom)
-        }
-    }
-
-    private var themesButton: some View {
-        Button { showsThemes.toggle() } label: { Image(systemName: "textformat.size") }
-            .accessibilityLabel(L("Themes & Settings"))
-            .help(L("Text size, appearance, and themes"))
-            .popover(isPresented: $showsThemes) {
-                ThemesPopoverView(
-                    decreaseTextSize: { browser.preview.stepZoom(increasing: false) },
-                    increaseTextSize: { browser.preview.stepZoom(increasing: true) },
-                    currentZoom: { browser.preview.webView.pageZoom },
-                    openCustomize: {
-                        showsThemes = false
-                        guard let window = browser.preview.webView.window else { return }
-                        DispatchQueue.main.async { CustomizeThemeSheet.present(on: window) }
-                    }
-                )
+            }
+            .onChange(of: SettingsModel.shared.readingLook) {
+                browser.preview.applyReadingLook()
+                updateChrome()
+            }
+            .onChange(of: SettingsModel.shared.textSize) {
+                browser.preview.webView.pageZoom = MarkdownWebView.clampedZoom(TextSizeSetting.currentZoom)
             }
     }
 }

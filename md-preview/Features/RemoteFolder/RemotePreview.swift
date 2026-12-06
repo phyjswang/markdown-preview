@@ -23,6 +23,7 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         super.init()
         handler.owner = self
         webView.navigationDelegate = self
+        webView.setValue(false, forKey: "drawsBackground") // show the themed window before the first page
         webView.pageZoom = MarkdownWebView.clampedZoom(TextSizeSetting.currentZoom)
     }
 
@@ -128,7 +129,7 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // A theme may have changed while this page or one of its images was loading.
         applyReadingLook()
-        report(webView.url?.lastPathComponent ?? "")
+        report("")
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { report(error.localizedDescription) }

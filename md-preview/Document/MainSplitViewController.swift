@@ -10,7 +10,7 @@ final class MainSplitViewController: NSSplitViewController {
     /// Also read by `ReleaseNotes` as a sign of earlier use.
     static let didSeedKey = "MainSplitView.didSeedInitialState"
     /// Keeps the pane picker and sidebar toggle visible beside the window controls.
-    private static let minimumSidebarWidth: CGFloat = 230
+    private static let minimumSidebarWidth = ReaderWindowChrome.minimumSidebarWidth
 
     /// How far the chrome overlays (formatting bar, find bar) tuck up into
     /// the native tab bar's empty bottom margin, closing the visual gap
@@ -70,7 +70,8 @@ final class MainSplitViewController: NSSplitViewController {
             guard mode == .outline, self?.isSidebarVisible == true else { return }
             self?.onLiveMetadataNeedsRefresh?()
         }
-        let sidebar = Self.makeSidebarItem(for: sidebarVC, themed: false)
+        let sidebar = ReaderWindowChrome.sidebar(for: sidebarVC)
+        if #available(macOS 26.1, *) { sidebarVC.installNavigatorAccessories(on: sidebar) }
 
         let content = NSSplitViewItem(viewController: LayeredContentViewController())
         content.minimumThickness = 420
@@ -553,26 +554,6 @@ final class MainSplitViewController: NSSplitViewController {
         contentViewController?.applyThemeColors()
         cachedEditorViewController?.applyThemeColors()
         sidebarViewController?.refreshRowTextColors()
-    }
-
-    private static func makeSidebarItem(for viewController: SidebarViewController,
-                                        themed: Bool) -> NSSplitViewItem {
-        let item = themed
-            ? NSSplitViewItem(viewController: viewController)
-            : NSSplitViewItem(sidebarWithViewController: viewController)
-        item.minimumThickness = minimumSidebarWidth
-        item.maximumThickness = 400
-        item.canCollapse = true
-        item.canCollapseFromWindowResize = false
-        item.allowsFullHeightLayout = true
-        // Plain items default to a lower holding priority than sidebars;
-        // match the sidebar's so window resizes stretch the content pane,
-        // not the sidebar.
-        item.holdingPriority = NSLayoutConstraint.Priority(260)
-        if #available(macOS 26.1, *) {
-            viewController.installNavigatorAccessories(on: item)
-        }
-        return item
     }
 
     /// Brings restored widths into the supported range, including narrow
