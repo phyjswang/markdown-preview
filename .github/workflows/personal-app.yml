@@ -1,0 +1,49 @@
+name: Build personal Mac app
+
+on:
+  push:
+    branches: [personal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare native renderer tools
+        run: |
+          xcodebuild -version
+          brew list odin >/dev/null 2>&1 || brew install odin
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Build app and Quick Look extension (Apple silicon)
+        run: |
+          xcodebuild -quiet -project md-preview.xcodeproj -scheme md-preview \
+            -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/build" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build
+
+      - name: Package sandboxed personal copy
+        run: |
+          app="$RUNNER_TEMP/Markdown Preview (SSH).app"
+          ditto "$RUNNER_TEMP/build/Build/Products/Debug/Markdown Preview.app" "$app"
+          python3 scripts/package-personal-app.py "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Markdown-Preview-SSH.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: markdown-preview-ssh-arm64
+          path: ${{ runner.temp }}/Markdown-Preview-SSH.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
