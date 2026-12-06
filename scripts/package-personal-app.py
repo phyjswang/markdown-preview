@@ -36,6 +36,15 @@ def sign(bundle, expected_id, source_entitlements):
 
 if __name__ == "__main__":
     app = Path(sys.argv[1])
+    if plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != APP_ID:
+        raise ValueError("Expected the personal Debug build")
+    # Xcode strips headers/modules when embedding a framework. With its
+    # signing phase disabled the vendor seal may no longer match that copy.
+    # Seal the embedded frameworks before signing their enclosing app; don't
+    # blanket-sign with --deep, which can discard XPC helper entitlements.
+    for framework in sorted((app / "Contents/Frameworks").glob("*.framework")):
+        subprocess.run(["codesign", "--force", "--sign", "-", framework], check=True)
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", framework], check=True)
     sign(app / "Contents/PlugIns/MarkdownPreviewQuickLook.appex", APP_ID + ".quick-look",
          "quick-look/quick-look.entitlements")
     sign(app, APP_ID, "md-preview/md-preview.entitlements")
