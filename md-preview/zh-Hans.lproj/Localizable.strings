@@ -209,6 +209,15 @@
 "Your changes to %@ will be lost if you don’t save them." = "如果不存储，对 %@ 所做的更改将丢失。";
 "Save" = "存储";
 "Cancel" = "取消";
+
+/* File > Open Remote Folder */
+"Open Remote Folder…" = "打开远程文件夹…";
+"Enter an SSH host and a folder to browse read-only. The host must already be trusted and accept key authentication without a prompt." = "输入 SSH 主机和要以只读方式浏览的文件夹。主机必须已受信任，并支持无需交互的密钥认证。";
+"SSH host or user@host" = "SSH 主机或 user@host";
+"Remote folder (default: home)" = "远程文件夹（默认为主目录）";
+"No Markdown files or folders." = "没有 Markdown 文件或文件夹。";
+"Refresh" = "刷新";
+
 "Don’t Save" = "不存储";
 "The file was removed while it was open." = "文件在打开期间被移除。";
 "Recreate File" = "重新创建文件";

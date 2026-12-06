@@ -209,6 +209,15 @@
 "Your changes to %@ will be lost if you don’t save them." = "اگر تغییرات خود در %@ را ذخیره نکنید، از دست خواهند رفت.";
 "Save" = "ذخیره";
 "Cancel" = "لغو";
+
+/* File > Open Remote Folder */
+"Open Remote Folder…" = "باز کردن پوشهٔ راه دور…";
+"Enter an SSH host and a folder to browse read-only. The host must already be trusted and accept key authentication without a prompt." = "برای مرور در حالت فقط‌خواندنی، میزبان SSH و پوشه را وارد کنید. میزبان باید از قبل مورد اعتماد باشد و ورود با کلید را بدون درخواست ورودی بپذیرد.";
+"SSH host or user@host" = "میزبان SSH یا user@host";
+"Remote folder (default: home)" = "پوشهٔ راه دور (پیش‌فرض: پوشهٔ خانگی)";
+"No Markdown files or folders." = "هیچ فایل Markdown یا پوشه‌ای نیست.";
+"Refresh" = "تازه‌سازی";
+
 "Don’t Save" = "ذخیره نشود";
 "The file was removed while it was open." = "فایل در حالی که باز بود حذف شد.";
 "Recreate File" = "ایجاد دوبارهٔ فایل";

@@ -209,6 +209,15 @@
 "Your changes to %@ will be lost if you don’t save them." = "Vos modifications dans %@ seront perdues si vous ne les enregistrez pas.";
 "Save" = "Enregistrer";
 "Cancel" = "Annuler";
+
+/* File > Open Remote Folder */
+"Open Remote Folder…" = "Ouvrir un dossier distant…";
+"Enter an SSH host and a folder to browse read-only. The host must already be trusted and accept key authentication without a prompt." = "Indiquez un hôte SSH et un dossier à parcourir en lecture seule. L’hôte doit déjà être approuvé et accepter l’authentification par clé sans intervention.";
+"SSH host or user@host" = "Hôte SSH ou utilisateur@hôte";
+"Remote folder (default: home)" = "Dossier distant (par défaut : dossier personnel)";
+"No Markdown files or folders." = "Aucun fichier Markdown ni dossier.";
+"Refresh" = "Actualiser";
+
 "Don’t Save" = "Ne pas enregistrer";
 "The file was removed while it was open." = "Le fichier a été supprimé alors qu’il était ouvert.";
 "Recreate File" = "Recréer le fichier";

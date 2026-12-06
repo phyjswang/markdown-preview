@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
+    private var remoteWindows: Set<RemoteFolderWindow> = []
     private var settingsWindowController: SettingsWindowController?
     /// Non-zero while `withCoalescedPreviewReloads` is holding reloads back.
     private var coalescedReloadDepth = 0
@@ -177,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         installFormatMenu()
         installNewTabMenuItem()
         installSearchForDocumentMenuItem()
+        installRemoteFolderMenuItem()
         installFileExportMenuItems()
         installGoMenu()
         installSelectTabMenuItems()
@@ -883,6 +885,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     private var activeDocumentWindowController: DocumentWindowController? {
+        if NSApp.keyWindow?.windowController is RemoteFolderWindow { return nil }
         if let controller = NSApp.keyWindow?.windowController as? DocumentWindowController {
             return controller
         }
@@ -906,7 +909,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             guard let self else { return }
             guard self.documentPromptScheduleGeneration == scheduleGeneration else { return }
             self.isDocumentPromptScheduled = false
-            guard !requiresNoDocuments || NSDocumentController.shared.documents.isEmpty else { return }
+            guard !requiresNoDocuments || (NSDocumentController.shared.documents.isEmpty && self.remoteWindows.isEmpty) else { return }
             // A reader with a favorite folder gets that folder back, with the
             // file they read last in it, not a file chooser, when the app
             // has no window to show.
@@ -1301,6 +1304,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let openIndex = fileMenu.items
             .firstIndex { $0.action == #selector(openDocument(_:)) }
         fileMenu.insertItem(item, at: openIndex.map { $0 + 1 } ?? 0)
+    }
+
+    private func installRemoteFolderMenuItem() {
+        guard let menu = topLevelSubmenu(matching: Self.fileMenuTitles) else { return }
+        let item = NSMenuItem(title: L("Open Remote Folder…"), action: #selector(openRemoteFolder(_:)), keyEquivalent: "")
+        item.target = self
+        let open = menu.items.firstIndex { $0.action == #selector(openDocument(_:)) }
+        menu.insertItem(item, at: open.map { $0 + 1 } ?? 0)
+    }
+
+    @objc private func openRemoteFolder(_ sender: Any?) {
+        guard let reader = RemoteFolderWindow.prompt() else { return }
+        remoteWindows.insert(reader)
+        reader.onClose = { [weak self, weak reader] in
+            if let reader { self?.remoteWindows.remove(reader) }
+        }
+        reader.showWindow(nil)
     }
 
     private func installFileExportMenuItems() {

@@ -209,6 +209,15 @@
 "Your changes to %@ will be lost if you don’t save them." = "保存しないと、%@ への変更内容は失われます。";
 "Save" = "保存";
 "Cancel" = "キャンセル";
+
+/* File > Open Remote Folder */
+"Open Remote Folder…" = "リモートフォルダを開く…";
+"Enter an SSH host and a folder to browse read-only. The host must already be trusted and accept key authentication without a prompt." = "読み取り専用で閲覧する SSH ホストとフォルダを入力してください。ホストは信頼済みで、追加入力なしで鍵認証できる必要があります。";
+"SSH host or user@host" = "SSH ホストまたは user@host";
+"Remote folder (default: home)" = "リモートフォルダ（既定：ホーム）";
+"No Markdown files or folders." = "Markdown ファイルやフォルダはありません。";
+"Refresh" = "再読み込み";
+
 "Don’t Save" = "保存しない";
 "The file was removed while it was open." = "ファイルは開いている間に削除されました。";
 "Recreate File" = "ファイルを再作成";
