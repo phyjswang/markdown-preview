@@ -107,7 +107,7 @@ nonisolated struct ThemePreset: Identifiable, Equatable, Sendable {
     static var migrationLockURL: URL? {
         let manager = FileManager.default
         if let group = Bundle.main.object(forInfoDictionaryKey: AppearanceMode.appGroupInfoKey) as? String,
-           !group.isEmpty {
+           !group.isEmpty, group != Bundle.main.bundleIdentifier {
             // Never fall back to a process-local lock when preferences are shared.
             return manager.containerURL(forSecurityApplicationGroupIdentifier: group)?
                 .appendingPathComponent("theme-migration.lock")

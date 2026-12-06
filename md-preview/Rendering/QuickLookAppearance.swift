@@ -26,6 +26,10 @@ nonisolated enum AppearanceMode: String, CaseIterable, Codable, Sendable {
             forInfoDictionaryKey: appGroupInfoKey
         ) as? String,
               !identifier.isEmpty else { return nil }
+        // The personal build has no signed app group. Its packager names
+        // each bundle's own defaults domain; Foundation rejects that ID as
+        // a suite name, so use the standard store for this case.
+        if identifier == Bundle.main.bundleIdentifier { return .standard }
         return UserDefaults(suiteName: identifier)
     }()
 
