@@ -84,6 +84,7 @@ private final class RemoteBrowser: ObservableObject {
 
 private struct RemoteBrowserView: View {
     @ObservedObject var browser: RemoteBrowser
+    @State private var showsThemes = false
 
     var body: some View {
         HSplitView {
@@ -94,6 +95,7 @@ private struct RemoteBrowserView: View {
                     }.disabled(browser.directory.pathComponents.count <= 1).help(L("Up"))
                     Text(browser.directory.path(percentEncoded: false)).lineLimit(1).truncationMode(.head)
                     Spacer()
+                    themesButton
                     Button {
                         browser.browse(browser.directory)
                         browser.preview.refresh()
@@ -116,6 +118,28 @@ private struct RemoteBrowserView: View {
                 }
             }.frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onChange(of: SettingsModel.shared.readingLook) { browser.preview.applyReadingLook() }
+        .onChange(of: SettingsModel.shared.textSize) {
+            browser.preview.webView.pageZoom = MarkdownWebView.clampedZoom(TextSizeSetting.currentZoom)
+        }
+    }
+
+    private var themesButton: some View {
+        Button { showsThemes.toggle() } label: { Image(systemName: "textformat.size") }
+            .accessibilityLabel(L("Themes & Settings"))
+            .help(L("Text size, appearance, and themes"))
+            .popover(isPresented: $showsThemes) {
+                ThemesPopoverView(
+                    decreaseTextSize: { browser.preview.stepZoom(increasing: false) },
+                    increaseTextSize: { browser.preview.stepZoom(increasing: true) },
+                    currentZoom: { browser.preview.webView.pageZoom },
+                    openCustomize: {
+                        showsThemes = false
+                        guard let window = browser.preview.webView.window else { return }
+                        DispatchQueue.main.async { CustomizeThemeSheet.present(on: window) }
+                    }
+                )
+            }
     }
 }
 

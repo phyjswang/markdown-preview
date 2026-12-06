@@ -23,6 +23,7 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         super.init()
         handler.owner = self
         webView.navigationDelegate = self
+        webView.pageZoom = MarkdownWebView.clampedZoom(TextSizeSetting.currentZoom)
     }
 
     private final class Handler: NSObject, WKURLSchemeHandler {
@@ -37,6 +38,22 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     }
 
     func refresh() { if let selected { open(selected) } }
+
+    func stepZoom(increasing: Bool) {
+        let zoom = MarkdownWebView.nextZoomStep(from: webView.pageZoom, increasing: increasing)
+        webView.pageZoom = zoom
+        MarkdownWebView.storeZoom(zoom, forKey: TextSizeSetting.defaultsKey)
+    }
+
+    /// Styling is local to the loaded page. Do not navigate (or re-fetch
+    /// Markdown and images over SSH) when the reader picks another theme.
+    func applyReadingLook() {
+        let font = DocumentFontSetting.current
+        let layout = ReaderLayoutSetting.current.pageCSS + "\n:root { --mdp-doc-font: \(font.fontFamily); --mdp-code-font-size: \(font.codeFontSize); }"
+        let colors = ThemeColorsSetting.current.markdownThemeOverrides?.css ?? ""
+        webView.evaluateJavaScript(ThemeColorsSetting.styleUpdateScript(css: colors)
+                                   + ReaderLayoutSetting.styleUpdateScript(css: layout), completionHandler: nil)
+    }
 
     func stop() {
         webView.stopLoading()
@@ -83,7 +100,9 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     @concurrent private static func render(_ data: Data) async throws -> Data {
         try Task.checkCancellation()
         guard let source = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadCorruptFile) }
-        return Data(MarkdownHTML.makeHTML(from: source, allowsScroll: true).utf8)
+        let page = MarkdownHTML.render(markdown: source, allowsScroll: true,
+                                       themeOverrides: ThemeColorsSetting.current.markdownThemeOverrides)
+        return Data(page.html.utf8)
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
@@ -106,7 +125,11 @@ final class RemotePreview: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { report(L("Loading…")) }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { report(webView.url?.lastPathComponent ?? "") }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // A theme may have changed while this page or one of its images was loading.
+        applyReadingLook()
+        report(webView.url?.lastPathComponent ?? "")
+    }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { report(error.localizedDescription) }
     }
