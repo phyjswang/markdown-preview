@@ -29,27 +29,10 @@ final class RemoteFolderWindow: NSWindowController, NSWindowDelegate {
     }
 
     static func prompt() -> RemoteFolderWindow? {
-        let alert = NSAlert()
-        alert.messageText = L("Open Remote Folder…")
-        alert.informativeText = L("Enter an SSH host and a folder to browse read-only. The host must already be trusted and accept key authentication without a prompt.")
-        let host = NSTextField(), path = NSTextField()
-        host.placeholderString = L("SSH host or user@host")
-        path.placeholderString = L("Remote folder (default: home)")
-        host.setAccessibilityLabel(host.placeholderString)
-        path.setAccessibilityLabel(path.placeholderString)
-        let stack = NSStackView(views: [host, path])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.frame.size = NSSize(width: 340, height: 52)
-        NSLayoutConstraint.activate([host.widthAnchor.constraint(equalTo: stack.widthAnchor),
-                                     path.widthAnchor.constraint(equalTo: stack.widthAnchor)])
-        alert.accessoryView = stack
-        alert.addButton(withTitle: L("Open"))
-        alert.addButton(withTitle: L("Cancel"))
-        alert.window.initialFirstResponder = host
-        host.nextKeyView = path
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        return RemoteFolderWindow(host: host.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), path: path.stringValue)
+        let prompt = RemoteFolderPrompt()
+        guard prompt.alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return RemoteFolderWindow(host: prompt.host.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  path: prompt.path.stringValue)
     }
 }
 
